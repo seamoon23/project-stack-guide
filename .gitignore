@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 테스트가 매번 생성하는 산출물
+tests/fixture/docs/guide/stack-guide.html
+tests/fixture/docs/guide/.stack-guide/
+tests/_out/

@@ -1,0 +1,88 @@
+{
+  "_읽기": [
+    "이 파일은 Claude 가 채우는 '서술' 부분이다. 기계적 사실(버전·사용 파일)은 stack.json 이 담당하므로 여기 적지 않는다.",
+    "confidence 는 '확인' 또는 '추정' 둘 중 하나다. '추정' 이면 basis(근거)를 반드시 채운다. 근거를 못 대면 그 항목을 아예 비운다.",
+    "값·토큰·비밀번호·접속 문자열은 어떤 필드에도 넣지 않는다 (SKILL.md 안전 원칙 4).",
+    "파일 경로는 프로젝트 루트 기준 상대경로. run.py --verify 가 실존을 검사하므로 없는 경로를 쓰면 경고가 난다."
+  ],
+
+  "project": {
+    "purpose": "개인 메모를 작성·검색하고 태그로 묶어 보는 웹앱.",
+    "features": [
+      "메모 작성·수정·삭제",
+      "태그 필터와 전문 검색",
+      "이메일 매직링크 로그인"
+    ],
+    "audience": "만든 사람 본인 + 인수받을 동료",
+    "note": "AI 와 함께 만든 프로젝트로, 이 문서는 '내가 나중에 이해하기 위한' 복기용이다."
+  },
+
+  "tech_notes": {
+    "_설명": "키 = stack.json 의 기술 이름. 여기 없는 기술은 사실(버전·사용 파일)만 카드로 나온다.",
+    "next": {
+      "role": "앱 전체의 골격. 페이지는 app/ 아래 서버 컴포넌트로 두고, 상호작용이 필요한 부분만 'use client' 로 분리했다. API 는 별도 서버 없이 app/api/*/route.ts 로 처리.",
+      "alternatives": ["Vite + React Router (직접 서버 필요)", "Remix"],
+      "why": "서버 컴포넌트와 API 라우트를 한 저장소에서 처리해 배포 대상을 하나로 줄이려고.",
+      "confidence": "추정",
+      "basis": "별도 백엔드 저장소가 없고 app/api/ 에 라우트가 모여 있음. 커밋 메시지에도 선택 이유는 없음."
+    },
+    "zustand": {
+      "role": "클라이언트 상태(선택된 태그·목록 캐시) 보관. 서버 데이터는 상태에 넣지 않고 서버 컴포넌트에서 직접 조회한다.",
+      "alternatives": ["Redux Toolkit", "Jotai", "React Context"],
+      "why": "",
+      "confidence": "추정",
+      "basis": "스토어가 1개(src/store/useNoteStore.ts)이고 미들웨어를 쓰지 않음 — 상태가 작아서 고른 것으로 보이나 근거 부족. 확인 필요."
+    }
+  },
+
+  "flows": [
+    {
+      "title": "메모 저장 — 폼 제출부터 DB 반영까지",
+      "steps": [
+        { "what": "사용자가 폼에서 저장을 누른다", "file": "src/components/NoteForm.tsx", "detail": "submit() 이 fetch('/api/notes', { method: 'POST' }) 호출" },
+        { "what": "API 라우트가 입력을 검증한다", "file": "src/app/api/notes/route.ts", "detail": "zod bodySchema.safeParse — 실패하면 400 으로 끝난다" },
+        { "what": "서버 전용 클라이언트로 DB 에 넣는다", "file": "src/app/api/notes/route.ts", "detail": "SUPABASE_SERVICE_ROLE_KEY 로 만든 admin 클라이언트. 이 키는 브라우저로 나가지 않는다" },
+        { "what": "성공하면 목록 상태를 비워 다시 읽게 한다", "file": "src/store/useNoteStore.ts", "detail": "setNotes([]) → 다음 렌더에서 서버 조회" }
+      ]
+    }
+  ],
+
+  "learning": {
+    "prerequisites": ["JavaScript 기본 문법", "HTML 폼과 fetch 로 요청 보내기"],
+    "concepts": [
+      { "name": "서버 컴포넌트 vs 클라이언트 컴포넌트", "why": "이 프로젝트에서 파일이 둘로 나뉘는 유일한 기준. 'use client' 가 있는지만 보면 된다.", "where": "src/app/page.tsx(서버) ↔ src/components/NoteForm.tsx(클라이언트)" },
+      { "name": "API 라우트", "why": "브라우저에 노출하면 안 되는 키를 쓰는 유일한 자리.", "where": "src/app/api/notes/route.ts" },
+      { "name": "스키마 검증(zod)", "why": "잘못된 입력을 DB 앞에서 막는 관문.", "where": "src/app/api/notes/route.ts" }
+    ],
+    "reading_order": [
+      { "file": "src/app/page.tsx", "why": "첫 화면이 무엇을 그리는지" },
+      { "file": "src/lib/supabase.ts", "why": "DB 접속이 한 곳으로 모여 있다" },
+      { "file": "src/app/api/notes/route.ts", "why": "쓰기 경로 전체가 여기 한 파일" }
+    ],
+    "exercises": [
+      { "level": "5분", "task": "첫 화면의 날짜 표시 형식을 'YYYY년 M월 D일' 로 바꾼다", "file": "src/app/page.tsx", "hint": "dayjs().format(...) 한 줄" },
+      { "level": "30분", "task": "메모에 tag 필드를 추가해 저장까지 이어본다", "file": "src/app/api/notes/route.ts", "hint": "bodySchema 에 tag 추가 → insert 에 포함 → DB 컬럼 추가" },
+      { "level": "직접 수정", "task": "삭제 API(DELETE)를 추가한다", "file": "src/app/api/notes/route.ts", "hint": "export async function DELETE 를 같은 파일에 추가" }
+    ]
+  },
+
+  "run": {
+    "commands": [
+      { "label": "의존성 설치", "cmd": "npm install" },
+      { "label": "개발 서버 (http://localhost:3000)", "cmd": "npm run dev" },
+      { "label": "프로덕션 빌드 확인", "cmd": "npm run build && npm start" }
+    ],
+    "hotspots": [
+      { "what": "화면 문구·레이아웃", "where": "src/app/page.tsx" },
+      { "what": "입력 검증 규칙", "where": "src/app/api/notes/route.ts" }
+    ],
+    "cautions": [
+      { "level": "위험", "what": "SUPABASE_SERVICE_ROLE_KEY 를 클라이언트 코드에서 쓰지 말 것", "why": "NEXT_PUBLIC_ 접두어가 붙은 값만 브라우저로 나간다. 이 키가 나가면 DB 전체 권한이 노출된다" },
+      { "level": "주의", "what": "zod 버전은 3.23.8 로 고정되어 있다", "why": "package.json 에 캐럿 없이 적혀 있음 — 올리면 스키마 API 가 달라질 수 있다" }
+    ]
+  },
+
+  "todo": [
+    "zustand 선택 이유 확인 필요 — 당시 판단 근거가 코드·커밋에 남아 있지 않음"
+  ]
+}

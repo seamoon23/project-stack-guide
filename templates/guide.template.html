@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root {
+    --paper: #F7F9F9; --card: #FFFFFF; --ink: #22313A; --muted: #5D6E78;
+    --line: #DDE5E8; --accent: #0E7C66; --accent-soft: #E3F0EC;
+    --warn: #9A5B0F; --warn-soft: #F7EEDE; --bad: #A8412F; --bad-soft: #F8ECE8;
+    --code-bg: #EDF2F2; --code-ink: #1F3A34;
+    --mono: Consolas, "D2Coding", "Cascadia Code", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #151A1D; --card: #1C2327; --ink: #E2E9EC; --muted: #93A4AD;
+      --line: #2E3A40; --accent: #43BDA1; --accent-soft: #1D3730;
+      --warn: #D9A050; --warn-soft: #33290F; --bad: #D98070; --bad-soft: #3A211C;
+      --code-bg: #12181B; --code-ink: #C9E3DB;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 16px; line-height: 1.7; -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 44px 24px 80px; }
+  header.page { margin-bottom: 28px; }
+  .eyebrow { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: .08em; margin: 0 0 10px; }
+  h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px; letter-spacing: -.01em; text-wrap: balance; }
+  .lede { color: var(--muted); margin: 0; max-width: 44em; }
+  .meta { font-size: 13.5px; color: var(--muted); margin-top: 12px; }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin: 28px 0; flex-wrap: wrap; }
+  .tabs button {
+    font: inherit; font-size: 15px; font-weight: 600; color: var(--muted);
+    background: none; border: none; border-bottom: 2px solid transparent;
+    padding: 8px 14px 10px; margin-bottom: -1px; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  .searchbar { display: flex; gap: 10px; align-items: center; margin: 0 0 24px; }
+  .searchbar input {
+    flex: 1; font: inherit; padding: 9px 12px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--card); color: var(--ink);
+  }
+  .searchbar input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .searchbar .hits { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+  h2 { font-size: 20px; margin: 40px 0 16px; padding-top: 22px; border-top: 1px solid var(--line); letter-spacing: -.01em; }
+  section > h2:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+  h3 { font-size: 16.5px; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+
+  code { font-family: var(--mono); font-size: .92em; background: var(--code-bg); color: var(--code-ink); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 0 0 16px; }
+  pre code { background: none; padding: 0; }
+  .codehead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0 6px; }
+  .codehead .label { font-size: 13px; color: var(--muted); font-weight: 600; }
+  button.copy {
+    font: inherit; font-size: 12.5px; color: var(--accent); background: var(--accent-soft);
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer;
+  }
+  button.copy:hover { border-color: var(--accent); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 16px; }
+  .card > h3 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; }
+  .tag.core { color: #fff; background: var(--accent); }
+  .tag.dev { color: var(--muted); background: var(--code-bg); }
+  .badge-guess { font-size: 11.5px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 1px 7px; }
+  .badge-todo { font-size: 11.5px; font-weight: 700; color: var(--bad); background: var(--bad-soft); border-radius: 4px; padding: 1px 7px; }
+  .ver { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+
+  .tablewrap { overflow-x: auto; margin: 0 0 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { border: 1px solid var(--line); padding: 8px 11px; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); font-size: 13.5px; }
+  td.c { text-align: center; white-space: nowrap; }
+
+  .flow { list-style: none; counter-reset: f; padding: 0; margin: 0 0 18px; }
+  .flow li { position: relative; padding: 0 0 16px 40px; counter-increment: f; }
+  .flow li::before {
+    content: counter(f); position: absolute; left: 0; top: 2px;
+    width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft);
+    color: var(--accent); font-family: var(--mono); font-size: 13px; font-weight: 700;
+    display: grid; place-items: center;
+  }
+  .flow li:not(:last-child)::after {
+    content: ""; position: absolute; left: 13px; top: 30px; bottom: 2px; width: 1px; background: var(--line);
+  }
+  .flow .step-file { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+
+  .learn { list-style: none; padding: 0; margin: 0 0 18px; }
+  .learn li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .learn input[type="checkbox"] { margin-top: 6px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+  .learn li.done > div { opacity: .55; text-decoration: line-through; }
+
+  .note, .warn { border-radius: 8px; padding: 14px 16px; margin: 0 0 18px; font-size: 14.5px; }
+  .note { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+  .warn { background: var(--warn-soft); border-left: 3px solid var(--warn); }
+  .warn strong { color: var(--warn); }
+
+  dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 18px; font-size: 14.5px; }
+  dl.kv dt { font-weight: 600; color: var(--accent); }
+  dl.kv dd { margin: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+  .chip { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; background: var(--card); }
+  .chip .v { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-left: 5px; }
+
+  .filelist { font-family: var(--mono); font-size: 12.5px; margin: 6px 0 0; padding: 0; list-style: none; }
+  .filelist li { padding: 1px 0; color: var(--muted); }
+
+  .hidden-by-search { display: none !important; }
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+  a { color: var(--accent); text-underline-offset: 3px; }
+</style>
+
+<main>
+  <header class="page">
+    <p class="eyebrow">{{EYEBROW}}</p>
+    <h1>{{TITLE}}</h1>
+    <p class="lede">{{LEDE}}</p>
+    <p class="meta">{{META}}</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-over" aria-selected="true" data-panel="p-over">한눈에 보기</button>
+    <button role="tab" id="t-tech" aria-selected="false" data-panel="p-tech">적용 기술</button>
+    <button role="tab" id="t-flow" aria-selected="false" data-panel="p-flow">동작 이해</button>
+    <button role="tab" id="t-learn" aria-selected="false" data-panel="p-learn">따라 배우기</button>
+    <button role="tab" id="t-run" aria-selected="false" data-panel="p-run">실행·수정</button>
+  </nav>
+
+  <div class="searchbar">
+    <input id="q" type="search" placeholder="기술·파일 경로·개념 검색 (전체 탭 대상)" aria-label="검색">
+    <span class="hits" id="hits"></span>
+  </div>
+
+{{PANELS}}
+
+  <footer>
+    {{FOOTER}}
+  </footer>
+</main>
+
+<script>
+  var tabs = document.querySelectorAll(".tabs button");
+  function selectTab(btn) {
+    tabs.forEach(function (b) {
+      var on = b === btn;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      document.getElementById(b.getAttribute("data-panel")).hidden = !on;
+    });
+    try { localStorage.setItem("{{STORE}}-tab", btn.id); } catch (e) {}
+  }
+  tabs.forEach(function (b) { b.addEventListener("click", function () { selectTab(b); }); });
+  try {
+    var saved = localStorage.getItem("{{STORE}}-tab");
+    if (saved) { var b0 = document.getElementById(saved); if (b0) selectTab(b0); }
+  } catch (e) {}
+
+  document.querySelectorAll("button.copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var src = document.getElementById(btn.getAttribute("data-t"));
+      if (!src) return;
+      navigator.clipboard.writeText(src.textContent.trim()).then(function () {
+        btn.textContent = "복사됨 ✓";
+        setTimeout(function () { btn.textContent = "복사"; }, 1500);
+      });
+    });
+  });
+
+  // 학습 체크박스 — localStorage 로 진행 상황 유지
+  document.querySelectorAll(".learn input[type=checkbox]").forEach(function (cb) {
+    var key = "{{STORE}}-chk-" + cb.getAttribute("data-key");
+    try {
+      if (localStorage.getItem(key) === "1") {
+        cb.checked = true;
+        cb.closest("li").classList.add("done");
+      }
+    } catch (e) {}
+    cb.addEventListener("change", function () {
+      cb.closest("li").classList.toggle("done", cb.checked);
+      try { localStorage.setItem(key, cb.checked ? "1" : "0"); } catch (e) {}
+    });
+  });
+
+  // 검색 — 모든 탭의 카드·행을 대상으로 필터. 비우면 원상복구
+  var q = document.getElementById("q"), hits = document.getElementById("hits");
+  var units = Array.prototype.slice.call(document.querySelectorAll("[data-search]"))
+    .map(function (el) { return { el: el, text: el.textContent.toLowerCase() }; });
+  function runSearch() {
+    var v = q.value.trim().toLowerCase();
+    if (!v) {
+      units.forEach(function (u) { u.el.classList.remove("hidden-by-search"); });
+      hits.textContent = "";
+      return;
+    }
+    var n = 0;
+    units.forEach(function (u) {
+      var on = u.text.indexOf(v) !== -1;
+      u.el.classList.toggle("hidden-by-search", !on);
+      if (on) n++;
+    });
+    hits.textContent = n + "건 일치 (모든 탭)";
+  }
+  q.addEventListener("input", runSearch);
+</script>
+</html>
