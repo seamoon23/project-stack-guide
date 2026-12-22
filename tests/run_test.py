@@ -165,4 +165,5 @@ def main():
 
 
 if __name__ == "__main__":
+    scan_stack.setup_output()
     sys.exit(main())

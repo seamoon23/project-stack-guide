@@ -562,6 +562,16 @@ def print_table(data):
               % (len(data["env_keys"]), ", ".join(k["key"] for k in data["env_keys"][:12])))
 
 
+def setup_output():
+    """한글 Windows(cp949)에서 '—' 같은 문자를 출력하다 멈추지 않게 한다."""
+    for stream in (sys.stdout, sys.stderr):
+        try:                            # 파이프면 UTF-8, 콘솔이면 콘솔 인코딩을 유지
+            stream.reconfigure(**({"errors": "replace"} if stream.isatty()
+                                  else {"encoding": "utf-8", "errors": "replace"}))
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="프로젝트 기술 스캔 (사실만 추출)")
     ap.add_argument("--root", required=True, help="프로젝트 루트")
@@ -580,4 +590,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    setup_output()
     sys.exit(main())
