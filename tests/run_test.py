@@ -11,6 +11,7 @@
   4. 드리프트 — 의존성 추가 시 audit 이 검출
   5. 비밀값 미유출 — 값이 문서에 들어가지 않음
   6. 경로 검증 — 서술의 파일 경로 실존 검사가 없는 경로를 잡아냄
+  7. Maven 사용처 — 소스 사용 / 설정에서만 / 선언만 / 확인 필요 구분
 """
 import json
 import shutil
@@ -26,6 +27,7 @@ import run as runner # noqa: E402
 import scan_stack    # noqa: E402
 
 FIXTURE = HERE / "fixture"
+MAVEN = HERE / "fixture-maven"
 OUT = FIXTURE / "docs" / "guide"
 DATA = OUT / ".stack-guide"
 HTML = OUT / "stack-guide.html"
@@ -48,6 +50,62 @@ def check(cond, label, detail=""):
 def reset():
     if OUT.exists():
         shutil.rmtree(OUT)
+
+
+def check_maven():
+    print("### 9. Maven 사용처")
+    st = scan_stack.scan(MAVEN)
+    names = {t["name"]: t for t in st["technologies"]}
+    java = "src/main/java/sample/"
+    res = "src/main/resources/"
+    jsp = "src/main/webapp/WEB-INF/jsp/notes.jsp"
+    check(not any("pom.xml" in t["used_in"] for t in names.values()),
+          "pom.xml 자체는 사용처가 아님")
+
+    for name, want in (
+        ("spring-webmvc", [java + "web/NoteController.java"]),
+        ("commons-lang3", [java + "util/NoteExport.java", java + "web/NoteController.java"]),
+        ("gson", [java + "util/NoteExport.java", jsp]),          # groupId 와 패키지가 다름
+        ("poi-ooxml", [java + "util/NoteExport.java"]),
+        ("json-simple", [java + "util/NoteExport.java"]),        # import 없이 전체 이름
+        ("jstl", [jsp]),                                         # taglib uri
+        ("junit", ["src/test/java/sample/NoteExportTest.java"]),
+    ):
+        t = names[name]
+        check(t["used_in"] == want and t.get("usage") == "code", "소스 사용: " + name,
+              "실제 %s %s" % (t.get("usage"), t["used_in"]))
+
+    ds = res + "spring/context-datasource.xml"
+    for name, want in (
+        ("spring-jdbc", [ds]), ("commons-dbcp", [ds]),
+        ("spring-tx", [ds]),                                     # <tx:...> 네임스페이스
+        ("mysql-connector-java", [res + "db.properties"]),       # 드라이버 클래스
+        ("postgresql", [res + "db.properties"]),                 # jdbc URL
+        ("log4j-core", [res + "log4j2.xml"]),
+        ("mybatis", [res + "mapper/NoteMapper.xml"]),            # 매퍼 DTD
+        ("commons-fileupload", [ds]),                            # Spring 업로드 클래스가 부름
+    ):
+        t = names[name]
+        check(t["used_in_count"] == 0 and t.get("usage") == "config" and t.get("config_in") == want,
+              "설정에서만: " + name, "실제 %s %s" % (t.get("usage"), t.get("config_in")))
+
+    # poi 는 poi-ooxml 의 import 로 세지 않고, 주석·로거 이름·안 쓰는 네임스페이스도 세지 않는다
+    declared = ["commons-io", "poi", "quartz", "spring-aop"]
+    check(sorted(n for n, t in names.items() if t.get("usage") == "declared") == declared,
+          "선언만 된 의존성 구분")
+    check(sorted(st["unused_candidates"]) == declared, "미사용 후보는 '선언만'과 같음",
+          ", ".join(st["unused_candidates"]))
+    unknown = ["commons-io-helper", "internal-sdk"]
+    check(sorted(n for n, t in names.items() if t.get("usage") == "unknown") == unknown,
+          "패키지를 모르면 '확인 필요'")
+    check(sorted(st.get("usage_unknown") or []) == unknown, "확인 필요 목록 기록")
+
+    page, _ = build_guide.build(st, {})
+    check("설정에서만 사용" in page and "사용처 확인 필요" in page, "HTML 에 구분 표시")
+    check("localhost:5432" not in json.dumps(st, ensure_ascii=False), "접속 문자열은 담지 않음")
+    npm = scan()
+    check("usage_unknown" not in npm and not any("usage" in t for t in npm["technologies"]),
+          "npm 결과에는 새 항목이 생기지 않음")
 
 
 def main():
@@ -156,6 +214,7 @@ def main():
     print("### 8. 정리 후 재현성")
     rc = runner.main(["--root", str(FIXTURE), "--force"])
     check(rc == 0, "최종 재생성 성공")
+    check_maven()
     print("")
     if fails:
         print("실패 %d건: %s" % (len(fails), " / ".join(fails)))

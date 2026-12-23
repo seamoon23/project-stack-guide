@@ -95,6 +95,21 @@ def panel_overview(st, gd):
     return "\n".join(o)
 
 
+def usage_html(t):
+    """'사용 파일' 칸. usage 는 Java 의존성에만 있다 (scan_stack.java_usage)."""
+    if t["used_in_count"]:
+        return "%d개" % t["used_in_count"]
+    kind = t.get("usage")
+    if kind == "config":
+        return "소스 0개 · <b>설정에서만 사용</b> %d개" % t["config_in_count"]
+    if kind == "unknown":
+        return ("<b>사용처 확인 필요</b> — 이 의존성이 제공하는 패키지를 확정할 수 없거나 "
+                "실행 중에 연결되는 의존성이라 세지 않았습니다")
+    if kind == "declared":
+        return "<b>선언만 있음</b> — 소스와 설정에서 참조 0건 (다른 라이브러리가 대신 부르는 경우는 보이지 않습니다)"
+    return "<b>import 0건</b> — 미사용 후보이거나 설정·CLI 로만 쓰입니다"
+
+
 # ── 탭 2: 적용 기술 ─────────────────────────────────────────────────────────
 
 def panel_tech(st, gd):
@@ -129,9 +144,7 @@ def panel_tech(st, gd):
         o.append("<dt>출처</dt><dd>%s</dd>" % src)
         if t.get("group"):
             o.append("<dt>groupId</dt><dd><code>%s</code></dd>" % esc(t["group"]))
-        o.append("<dt>사용 파일</dt><dd>%s</dd>" % (
-            "%d개" % t["used_in_count"] if t["used_in_count"]
-            else "<b>import 0건</b> — 미사용 후보이거나 설정·CLI 로만 쓰입니다"))
+        o.append("<dt>사용 파일</dt><dd>%s</dd>" % usage_html(t))
         if n.get("alternatives"):
             o.append("<dt>대안</dt><dd>%s</dd>"
                      % esc(" · ".join(str(a) for a in n["alternatives"])))
@@ -143,21 +156,27 @@ def panel_tech(st, gd):
             o.append('<dt>선택 이유</dt><dd><span class="muted">%s</span>%s</dd>'
                      % (esc(n["basis"]), badge(None)))
         o.append("</dl>")
-        if t["used_in"]:
-            shown = t["used_in"][:12]
+        used, total = t["used_in"], t["used_in_count"]
+        if t.get("usage") == "config":
+            used, total = t["config_in"], t["config_in_count"]
+        if used:
+            shown = used[:12]
             o.append('<ul class="filelist">')
             o += ["<li>%s</li>" % esc(f) for f in shown]
-            if t["used_in_count"] > len(shown):
-                o.append('<li>… 외 %d개</li>' % (t["used_in_count"] - len(shown)))
+            if total > len(shown):
+                o.append('<li>… 외 %d개</li>' % (total - len(shown)))
             o.append("</ul>")
         o.append("</div>")
 
     if st.get("unused_candidates"):
         o.append("<h2>미사용 후보</h2>")
+        java = any("usage" in t for t in st["technologies"])
         o.append('<div class="warn" data-search><strong>⚠ import 0건인 런타임 의존:</strong> %s<br>'
                  '설정 파일이나 CLI 로만 쓰이는 경우도 있으니 <b>지우기 전에 반드시 확인</b>하세요. '
-                 '스캐너는 <code>import</code>·<code>require</code> 구문만 봅니다.</div>'
-                 % ", ".join("<code>%s</code>" % esc(x) for x in st["unused_candidates"]))
+                 '스캐너는 <code>import</code>·<code>require</code> 구문만 봅니다.%s</div>'
+                 % (", ".join("<code>%s</code>" % esc(x) for x in st["unused_candidates"]),
+                    " Java 의존성은 설정 파일의 클래스 이름까지 보지만, "
+                    "다른 라이브러리가 대신 부르는 경우는 보이지 않습니다." if java else ""))
     o.append("</section>")
     return "\n".join(o)
 

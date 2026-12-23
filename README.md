@@ -78,7 +78,7 @@ python scripts/run.py --root <프로젝트루트> --audit       # 드리프트 �
 | --- | --- |
 | Node/JS·TS | `package.json` + 락파일(`package-lock.json`·`yarn.lock`·`pnpm-lock.yaml`), `tsconfig.json`, `next.config.*`·`vite.config.*` |
 | Python | `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `Pipfile.lock` |
-| Java | `pom.xml`(properties 치환), `build.gradle(.kts)` |
+| Java | `pom.xml`(properties 치환), `build.gradle(.kts)` · 사용처는 소스 / 설정에서만 / 선언만 / 확인 필요로 구분 |
 | Go · Rust · PHP | `go.mod`, `Cargo.toml`·`Cargo.lock`, `composer.json`·`composer.lock` |
 | 공통 | `.env.example`(**키 이름만**), `Dockerfile`·`docker-compose.yml`, CI 워크플로, `README` |
 
@@ -131,11 +131,12 @@ python scripts/run.py --root <프로젝트루트> --audit       # 드리프트 �
 
 ```
 scripts/scan_stack.py       매니페스트·설정·소스 스캔 → stack.json (사실만)
+scripts/java_packages.py    Java 의존성 → 패키지 대응표 (jar 로 확인한 것만)
 scripts/build_guide.py      stack.json + guide.json → 단일 HTML
 scripts/run.py              오케스트레이션 (--scan-only / --verify / --audit)
 templates/guide.template.html   탭 5개 셸 (CSS·JS 인라인)
 templates/guide.example.json    서술 스키마 + confidence 예시
-tests/run_test.py · tests/fixture/   픽스처 end-to-end 검증
+tests/run_test.py · tests/fixture*/  픽스처 end-to-end 검증
 docs/design_2026-09-11.md   설계 근거 (이름 후보 비교·사실/추정 분리 이유·세트 경계)
 ```
 
@@ -146,7 +147,7 @@ python tests/run_test.py
 ```
 
 픽스처 프로젝트로 스캔(기술·버전·사용 파일 검출) → HTML 생성 → **무변경 재실행(종료코드 10, 파일 미변경)**
-→ 의존성 추가 후 드리프트 검출 → 비밀값 미유출 → 파일 경로 실존 검사를 검증합니다.
+→ 의존성 추가 후 드리프트 검출 → 비밀값 미유출 → 파일 경로 실존 검사 → Maven 사용처 구분을 검증합니다.
 
 ## 관련 스킬 (project-* 세트)
 
