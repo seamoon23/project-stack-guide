@@ -67,8 +67,10 @@ AI와 함께 빠르게 만든 프로젝트는 **돌아가지만 내가 설명할
 
 ### 1. 스캔 (`scan` 모드는 여기서 끝)
 
+아래 `<스킬경로>`는 이 `SKILL.md`가 있는 폴더의 절대 경로다. 작업 폴더는 대상 프로젝트이므로 `scripts/`만 적으면 찾지 못한다.
+
 ```bash
-python scripts/run.py --root <프로젝트루트> --scan-only    # stack.json 만 만들고 표 출력
+python <스킬경로>/scripts/run.py --root <프로젝트루트> --scan-only    # stack.json 만 만들고 표 출력
 ```
 
 - 감지 표를 보여준다: `기술 | 버전 | 분류 | 출처 파일 | 사용 파일 수`
@@ -92,7 +94,7 @@ python scripts/run.py --root <프로젝트루트> --scan-only    # stack.json �
 ### 4. 생성
 
 ```bash
-python scripts/run.py --root <프로젝트루트>              # stack.json + guide.json → HTML
+python <스킬경로>/scripts/run.py --root <프로젝트루트>              # stack.json + guide.json → HTML
 ```
 
 종료코드: `0` 생성/갱신 · `10` 변경 없음(정상, 파일 미변경) · `1` 오류.
