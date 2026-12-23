@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:aop="http://www.springframework.org/schema/aop"
+       xmlns:tx="http://www.springframework.org/schema/tx">
+  <!-- <bean id="scheduler" class="org.quartz.impl.StdScheduler"/> -->
+  <bean id="dataSource" class="org.apache.commons.dbcp.BasicDataSource" destroy-method="close"/>
+  <bean id="txManager" class="org.springframework.jdbc.datasource.DataSourceTransactionManager"/>
+  <bean id="multipartResolver" class="org.springframework.web.multipart.commons.CommonsMultipartResolver"/>
+  <tx:annotation-driven transaction-manager="txManager"/>
+</beans>

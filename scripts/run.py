@@ -202,6 +202,9 @@ def main(argv=None):
     if new["unused_candidates"]:
         todo.append("미사용 후보 패키지 %d건(%s)"
                     % (len(new["unused_candidates"]), ", ".join(new["unused_candidates"][:5])))
+    if new.get("usage_unknown"):
+        todo.append("사용처 확인 필요 %d건(%s)"
+                    % (len(new["usage_unknown"]), ", ".join(new["usage_unknown"][:5])))
     if stats["empty"]:
         todo.append("역할 서술 비어 있음 %d건" % stats["empty"])
     missing = verify_paths(root, new, guide)

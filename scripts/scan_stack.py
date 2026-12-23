@@ -19,6 +19,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import java_packages
+
 # ── 스캔 제외 ────────────────────────────────────────────────────────────────
 SKIP_DIRS = {
     ".git", ".svn", ".hg", "node_modules", "__pycache__", ".venv", "venv",
@@ -291,20 +293,85 @@ def usage_key(mod):
     return mod.split("/")[0].split(".")[0]
 
 
-def scan_usage(files, dep_names):
-    """패키지 → 그 패키지를 import 하는 파일 목록. 확인된 사실만 남긴다."""
-    # 정규화 키 → 원래 패키지명들 (java artifactId 처럼 키가 다를 수 있어 부분 일치도 본다)
-    index = {}
-    for name in dep_names:
-        index.setdefault(usage_key(name).lower(), set()).add(name)
-    usage = {name: [] for name in dep_names}
+JAVA_SOURCE_EXT = (".java", ".kt", ".jsp", ".jspf", ".tag")
+JAVA_CONFIG_EXT = (".xml", ".properties", ".yml", ".yaml")
+JAVA_IMPORT = re.compile(r"^[ \t]*import\s+(?:static\s+)?([\w.]+)", re.MULTILINE)
+JAVA_CLASS = re.compile(r"\b[a-z]\w*(?:\.[a-z_]\w*)*\.[A-Z]\w*(?:\.\w+)*")   # 패키지까지 적은 클래스
+JAVA_COMMENT_LINE = re.compile(r"^[ \t]*(?://|/?\*).*$", re.MULTILINE)
+JSP_COMMENT = re.compile(r"<%--.*?--%>", re.DOTALL)
+JSP_IMPORT = re.compile(r"""<%@\s*page\b[^%]*?\bimport\s*=\s*["']([^"']+)""")
+JSP_TAGLIB = re.compile(r"""\buri\s*=\s*["']([^"']+)""")
+XML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+XML_LOGGER = re.compile(r"<(?:logger|asynclogger|category)\b[^>]*>", re.IGNORECASE)
+XML_NS = re.compile(r"""\bxmlns(?::([\w-]+))?\s*=\s*["']([^"']+)""")
+JDBC_URL = re.compile(r"\bjdbc:(?:(log4jdbc):)?(\w+):")
+
+
+def java_refs(name, ext, text):
+    """파일 하나가 가리키는 Java 패키지 접두어(java_packages 표 기준).
+
+    주석과 로거 이름은 사용이 아니므로 뺀다. 빌드 파일은 선언이지 사용처가 아니다.
+    """
+    if ext == ".xml":
+        if name == "pom.xml" or "http://maven.apache.org/POM/" in text:
+            return set()
+        text = XML_LOGGER.sub("", XML_COMMENT.sub("", text))
+    elif ext in JAVA_CONFIG_EXT:
+        text = re.sub(r"^[ \t]*[#!].*$", "", text, flags=re.MULTILINE)
+    else:
+        text = JAVA_COMMENT_LINE.sub("", JSP_COMMENT.sub("", text))
+
+    refs = set()
+    names = set(JAVA_CLASS.findall(text))
+    if ext in JAVA_SOURCE_EXT:
+        names.update(JAVA_IMPORT.findall(text))
+    if ext in (".jsp", ".jspf", ".tag"):
+        for group in JSP_IMPORT.findall(text):
+            names.update(n.strip().rstrip("*") for n in group.split(","))
+        for uri in JSP_TAGLIB.findall(text):
+            for head, prefixes in java_packages.TAGLIB_URIS:
+                if uri.startswith(head):
+                    refs.update(prefixes)
+    if ext == ".xml":
+        for ns, uri in XML_NS.findall(text):
+            if not ns or "<%s:" % ns in text:       # 선언만 하고 안 쓰는 네임스페이스 제외
+                refs.update(java_packages.XML_NAMESPACES.get(uri, ()))
+        refs.update(p for mark, p in java_packages.XML_DOCTYPES if mark in text)
+    for wrapper, vendor in JDBC_URL.findall(text):
+        names.update(java_packages.JDBC_URLS.get(v, "") for v in (wrapper, vendor))
+    names.add(java_packages.CONFIG_NAMES.get(name, ""))
+    refs.update(java_packages.owner_prefix(n.strip(".")) for n in names if n)
+    refs.update(p for head, p in java_packages.WRAPPERS if any(n.startswith(head) for n in names))
+    refs.discard(None)
+    return refs
+
+
+def scan_usage(files, deps):
+    """의존성별 사용 파일. 확인된 사실만 남긴다.
+
+    반환: (소스에서 쓰는 파일, 설정에서 가리키는 파일, 언어별 파일 수, 스캔한 파일 수)
+    Java 의존성은 이름이 패키지와 달라 java_packages 표로 따로 센다.
+    """
+    java = {}                                      # 패키지 접두어 → 의존성 이름들
+    index = {}                                     # 정규화 키 → 의존성 이름들 (Java 외)
+    for name, info in deps.items():
+        if info.get("ecosystem") == "java":
+            for prefix in java_packages.packages_of(info.get("group"), name) or ():
+                java.setdefault(prefix, set()).add(name)
+        else:
+            index.setdefault(usage_key(name).lower(), set()).add(name)
+    usage = {name: [] for name in deps}
+    config_usage = {name: [] for name in deps}
     lang_count = {}
     scanned = 0
     for path, rel in files:
-        lang = SOURCE_EXT.get(path.suffix.lower())
-        if not lang:
+        ext = path.suffix.lower()
+        lang = SOURCE_EXT.get(ext)
+        is_java = bool(java) and ext in JAVA_SOURCE_EXT + JAVA_CONFIG_EXT
+        if lang:
+            lang_count[lang] = lang_count.get(lang, 0) + 1
+        elif not is_java:
             continue
-        lang_count[lang] = lang_count.get(lang, 0) + 1
         try:
             if path.stat().st_size > MAX_FILE_BYTES:
                 continue
@@ -312,6 +379,12 @@ def scan_usage(files, dep_names):
             continue
         text = read_text(path)
         if not text:
+            continue
+        if is_java:
+            found = config_usage if ext in JAVA_CONFIG_EXT else usage
+            for name in {n for p in java_refs(path.name, ext, text) for n in java.get(p, ())}:
+                found[name].append(rel)
+        if not lang:
             continue
         scanned += 1
         hits = set()
@@ -324,13 +397,14 @@ def scan_usage(files, dep_names):
             for name in index.get(key, ()):
                 if rel not in usage[name]:
                     usage[name].append(rel)
-        # artifactId 가 패키지 경로와 다른 Java 계열 보정: 이름 조각이 본문에 등장하는지
-        if path.suffix.lower() in (".java", ".kt", ".xml", ".jsp"):
-            for name in dep_names:
-                if len(name) > 6 and name.lower().replace("-", "") in text.lower().replace("-", ""):
-                    if rel not in usage[name]:
-                        usage[name].append(rel)
-    return usage, lang_count, scanned
+    return usage, config_usage, lang_count, scanned
+
+
+def java_usage(name, info, used, in_config):
+    """Java 의존성의 사용 구분. '확인 필요'를 '선언만'으로 단정하지 않는다."""
+    if java_packages.packages_of(info.get("group"), name) is None:
+        return "unknown"
+    return "code" if used else "config" if in_config else "declared"
 
 
 ENV_FILES = (".env.example", ".env.sample", ".env.template", ".env.local.example")
@@ -483,7 +557,7 @@ def scan(root, exclude=()):
 
     locks = apply_npm_lock(root, deps)
 
-    usage, lang_count, scanned = scan_usage(files, list(deps.keys()))
+    usage, config_usage, lang_count, scanned = scan_usage(files, deps)
     env_keys = scan_env_keys(root, files)
 
     techs = []
@@ -502,10 +576,16 @@ def scan(root, exclude=()):
             "used_in": used[:40],
             "used_in_count": len(used),
         })
+        if info.get("ecosystem") == "java":
+            in_config = sorted(config_usage.get(name, []))
+            techs[-1].update(usage=java_usage(name, info, used, in_config),
+                             config_in=in_config[:40], config_in_count=len(in_config))
 
-    unused = [t["name"] for t in techs if t["used_in_count"] == 0 and t["scope"] == "runtime"]
+    unused = [t["name"] for t in techs if t["used_in_count"] == 0 and t["scope"] == "runtime"
+              and t.get("usage", "declared") == "declared"]
+    unknown = [t["name"] for t in techs if t.get("usage") == "unknown"]
 
-    return {
+    data = {
         "schema": 1,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "root": root.name,
@@ -532,6 +612,18 @@ def scan(root, exclude=()):
         "unused_candidates": unused,
         "file_index": sorted(rel_set),
     }
+    if unknown:
+        data["usage_unknown"] = unknown
+    return data
+
+
+def usage_label(t):
+    """표의 '사용파일' 칸."""
+    if t.get("usage") == "unknown":
+        return "확인 필요"
+    if t.get("usage") == "config":
+        return "0 (설정 %d)" % t["config_in_count"]
+    return "%d" % t["used_in_count"]
 
 
 def print_table(data):
@@ -552,11 +644,16 @@ def print_table(data):
     print("-" * 100)
     for t in data["technologies"]:
         ver = t["version"] + (" (범위)" if t["version_is_range"] else "")
-        print("%-32s %-14s %-8s %-24s %d" % (t["name"][:32], ver[:14], t["category"],
-                                             t["source"][:24], t["used_in_count"]))
+        print("%-32s %-14s %-8s %-24s %s" % (t["name"][:32], ver[:14], t["category"],
+                                             t["source"][:24], usage_label(t)))
     if data["unused_candidates"]:
         print("\n미사용 후보(런타임 의존인데 import 0건): %s"
               % ", ".join(data["unused_candidates"]))
+        if any("usage" in t for t in data["technologies"]):
+            print("  (Java 는 소스·설정에서 참조 0건. 다른 라이브러리가 대신 부를 수 있으니 지우기 전에 확인)")
+    if data.get("usage_unknown"):
+        print("\n확인 필요(패키지를 확정할 수 없어 사용처를 세지 않음): %s"
+              % ", ".join(data["usage_unknown"]))
     if data["env_keys"]:
         print("환경변수 키 %d개 (값은 수집하지 않음): %s"
               % (len(data["env_keys"]), ", ".join(k["key"] for k in data["env_keys"][:12])))
